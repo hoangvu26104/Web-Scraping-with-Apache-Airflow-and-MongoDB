@@ -1,0 +1,87 @@
+
+services:
+  # MongoDB service
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - airflow_net
+
+  # Mongo Express service (Web UI for MongoDB)
+  mongo-express:
+    image: mongo-express:latest
+    container_name: mongo-express
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongodb
+    networks:
+      - airflow_net
+
+  # Airflow Webserver
+ 
+  webserver:
+    image: apache/airflow:2.8.1
+    container_name: airflow-webserver
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: "CeleryExecutor"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql+psycopg2://airflow:airflow@postgres:5432/airflow"
+    command: ["webserver"]
+    networks:
+      - airflow_net
+    depends_on:
+      - postgres
+
+
+  # Airflow Scheduler
+  scheduler:
+    image: apache/airflow:2.8.1
+    container_name: airflow-scheduler
+    networks:
+      - airflow_net
+    depends_on:
+      - mongodb
+
+  # Airflow Worker
+  worker:
+    image: apache/airflow:2.8.1
+    container_name: airflow-worker
+    networks:
+      - airflow_net
+    depends_on:
+      - mongodb
+
+  # Redis
+  redis:
+    image: redis:latest
+    container_name: airflow-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - airflow_net
+
+  # PostgreSQL
+  postgres:
+    image: postgres:latest
+    container_name: airflow-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    ports:
+      - "5432:5432"
+    networks:
+      - airflow_net
+
+networks:
+  airflow_net:
+    driver: bridge
+
+volumes:
+  mongo_data:
